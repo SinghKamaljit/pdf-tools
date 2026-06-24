@@ -1,0 +1,328 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>pdf_tool</title>
+
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#2c3e50">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<script src="https://unpkg.com/pdf-lib@1.17.1/dist/pdf-lib.min.js"></script>
+
+<link href="https://cdn.jsdelivr.net/npm/quill@2.0.2/dist/quill.snow.css" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/quill@2.0.2/dist/quill.js"></script>
+
+<style>
+body {
+font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+padding: 15px;
+background-color: #f4f6f9;
+color: #333;
+margin: 0;
+}
+.container {
+max-width: 600px;
+margin: 0 auto;
+}
+h1 {
+text-align: center;
+color: #2c3e50;
+font-size: 24px;
+margin-bottom: 5px;
+}
+.subtitle {
+text-align: center;
+color: #7f8c8d;
+font-size: 14px;
+margin-bottom: 25px;
+}
+.card {
+background: white;
+padding: 20px;
+border-radius: 12px;
+box-shadow: 0 4px 6px rgba(0,0,0,0.1);
+margin-bottom: 20px;
+}
+h2 {
+margin-top: 0;
+color: #2980b9;
+font-size: 18px;
+border-bottom: 2px solid #ecf0f1;
+padding-bottom: 8px;
+}
+label {
+display: block;
+margin: 10px 0 5px;
+font-weight: bold;
+font-size: 14px;
+}
+input[type="file"], input[type="text"] {
+width: 100%;
+box-sizing: border-box;
+padding: 10px;
+margin-bottom: 10px;
+border: 1px solid #ccc;
+border-radius: 6px;
+font-size: 14px;
+}
+.editor-wrapper {
+background: #fff;
+margin-bottom: 15px;
+border-radius: 6px;
+}
+#editor-container {
+height: 200px;
+font-size: 16px;
+}
+button {
+width: 100%;
+background-color: #27ae60;
+color: white;
+border: none;
+padding: 12px;
+font-size: 16px;
+font-weight: bold;
+border-radius: 6px;
+cursor: pointer;
+}
+button:hover { background-color: #219653; }
+.btn-img { background-color: #f39c12; }
+.btn-img:hover { background-color: #d35400; }
+.btn-merge { background-color: #8e44ad; }
+.btn-merge:hover { background-color: #732d91; }
+.btn-split { background-color: #e74c3c; }
+.btn-split:hover { background-color: #c0392b; }
+.info-text {
+font-size: 12px;
+color: #7f8c8d;
+margin-top: -5px;
+margin-bottom: 10px;
+}
+</style>
+</head>
+<body>
+
+<div class="container">
+<h1>pdf_tool</h1>
+<div class="subtitle">100% Offline & Private</div>
+
+<div class="card">
+<h2>1. Rich Text to PDF (with Formats)</h2>
+<label>Compose Your Document:</label>
+<div class="editor-wrapper">
+<div id="editor-container">
+<p>Hello! You can now use <strong>Bold</strong>, <em>Italics</em>, <u>Underline</u>, and change sizes easily right from your phone!</p>
+</div>
+</div>
+<button onclick="generateRichPDF()">Generate Styled PDF</button>
+</div>
+
+<div class="card">
+<h2>2. Image to PDF</h2>
+<label for="imageFiles">Select Images:</label>
+<input type="file" id="imageFiles" accept="image/*" multiple>
+<div class="info-text">Tip: Select one or multiple images (JPG, PNG). Each image becomes a page.</div>
+<button class="btn-img" onclick="imagesToPDF()">Convert Images to PDF</button>
+</div>
+
+<div class="card">
+<h2>3. PDF Merge</h2>
+<label for="mergeFiles">Select Multiple PDFs:</label>
+<input type="file" id="mergeFiles" accept=".pdf" multiple>
+<div class="info-text">Tip: Select multiple files at once using your mobile file manager.</div>
+<button class="btn-merge" onclick="mergePDFs()">Merge PDFs</button>
+</div>
+
+<div class="card">
+<h2>4. PDF Split</h2>
+<label for="splitFile">Select a PDF to Split:</label>
+<input type="file" id="splitFile" accept=".pdf">
+
+<label for="splitPages">Specify Pages to Extract:</label>
+<input type="text" id="splitPages" placeholder="e.g., 1-3, 5, 7">
+<div class="info-text">Format examples: "1-3" (pages 1 to 3), "2" (just page 2), or "1,3,5"</div>
+
+<button class="btn-split" onclick="splitPDF()">Split & Extract Pages</button>
+</div>
+</div>
+
+<script>
+// Initialize the Rich Text Editor
+const quill = new Quill('#editor-container', {
+theme: 'snow',
+modules: {
+toolbar: [
+[{ 'size': ['small', false, 'large', 'huge'] }],
+['bold', 'italic', 'underline', 'strike'],
+['clean']
+]
+}
+});
+
+// --- 1. RICH TEXT TO PDF FUNCTION ---
+async function generateRichPDF() {
+const { jsPDF } = window.jspdf;
+const doc = new jsPDF('p', 'pt', 'a4');
+
+const margin = 40;
+const pageWidth = doc.internal.pageSize.getWidth();
+const pageHeight = doc.internal.pageSize.getHeight();
+const maxWidth = pageWidth - (margin * 2);
+
+let cursorX = margin;
+let cursorY = margin + 15;
+let currentLineHeight = 18;
+
+const delta = quill.getContents();
+if (quill.getText().trim().length === 0) {
+alert('Please type some content first.');
+return;
+}
+
+for (let op of delta.ops) {
+if (typeof op.insert !== 'string') continue;
+
+const text = op.insert;
+const attributes = op.attributes || {};
+
+let style = 'normal';
+if (attributes.bold && attributes.italic) style = 'bolditalic';
+else if (attributes.bold) style = 'bold';
+else if (attributes.italic) style = 'italic';
+
+let size = 12;
+if (attributes.size === 'small') size = 9;
+else if (attributes.size === 'large') size = 18;
+else if (attributes.size === 'huge') size = 26;
+
+doc.setFont('helvetica', style);
+doc.setFontSize(size);
+currentLineHeight = size * 1.35;
+
+if (text === '\n') {
+cursorX = margin;
+cursorY += currentLineHeight;
+if (cursorY > pageHeight - margin) { doc.addPage(); cursorY = margin + 15; }
+continue;
+}
+
+const words = text.split(/([ \n])/);
+
+for (let word of words) {
+if (word === '\n') {
+cursorX = margin;
+cursorY += currentLineHeight;
+if (cursorY > pageHeight - margin) { doc.addPage(); cursorY = margin + 15; }
+continue;
+}
+
+let wordWidth = doc.getTextWidth(word);
+
+if (cursorX + wordWidth > maxWidth + margin && word.trim() !== "") {
+cursorX = margin;
+cursorY += currentLineHeight;
+if (cursorY > pageHeight - margin) { doc.addPage(); cursorY = margin + 15; }
+}
+
+doc.text(word, cursorX, cursorY);
+
+if (attributes.underline) {
+doc.setLineWidth(0.5);
+doc.line(cursorX, cursorY + 2, cursorX + wordWidth, cursorY + 2);
+}
+if (attributes.strike) {
+doc.setLineWidth(0.5);
+doc.line(cursorX, cursorY - (size/3), cursorX + wordWidth, cursorY - (size/3));
+}
+
+cursorX += wordWidth;
+}
+}
+
+doc.save('pdf_tool_document.pdf');
+}
+
+// --- 2. IMAGE TO PDF ---
+async function imagesToPDF() {
+const fileInput = document.getElementById('imageFiles');
+const files = fileInput.files;
+if (files.length === 0) { alert('Please select images.'); return; }
+const { jsPDF } = window.jspdf;
+const doc = new jsPDF();
+const readAsDataURL = (f) => new Promise((res) => { const r = new FileReader(); r.onload=()=>res(r.result); r.readAsDataURL(f); });
+const getDims = (u) => new Promise((res) => { const i = new Image(); i.onload=()=>res({w:i.width,h:i.height}); i.src=u; });
+try {
+for (let i = 0; i < files.length; i++) {
+const dataUrl = await readAsDataURL(files[i]); const dims = await getDims(dataUrl);
+if (i > 0) doc.addPage();
+const pW = doc.internal.pageSize.getWidth(), pH = doc.internal.pageSize.getHeight();
+const ratio = Math.min(pW / dims.w, pH / dims.h), w = dims.w * ratio, h = dims.h * ratio;
+doc.addImage(dataUrl, files[i].type.includes('png')?'PNG':'JPEG', (pW-w)/2, (pH-h)/2, w, h);
+}
+doc.save('pdf_tool_images.pdf');
+} catch (e) { alert(e.message); }
+}
+
+// --- 3. MERGE PDFs ---
+async function mergePDFs() {
+const files = document.getElementById('mergeFiles').files;
+if (files.length < 2) { alert('Select at least 2 PDFs'); return; }
+try {
+const mergedPdf = await PDFLib.PDFDocument.create();
+for (let i = 0; i < files.length; i++) {
+const pdf = await PDFLib.PDFDocument.load(await files[i].arrayBuffer());
+const pages = await mergedPdf.copyPages(pdf, pdf.getPageIndices());
+pages.forEach(p => mergedPdf.addPage(p));
+}
+downloadBlob(await mergedPdf.save(), 'pdf_tool_merged.pdf', 'application/pdf');
+} catch (e) { alert(e.message); }
+}
+
+// --- 4. SPLIT PDF ---
+async function splitPDF() {
+const file = document.getElementById('splitFile').files[0];
+const pagesInput = document.getElementById('splitPages').value;
+if (!file || !pagesInput) { alert('File/pages missing'); return; }
+try {
+const srcPdf = await PDFLib.PDFDocument.load(await file.arrayBuffer());
+const targetPages = parsePageRanges(pagesInput, srcPdf.getPageCount());
+if (!targetPages.length) return;
+const newPdf = await PDFLib.PDFDocument.create();
+const copied = await newPdf.copyPages(srcPdf, targetPages.map(p => p - 1));
+copied.forEach(p => newPdf.addPage(p));
+downloadBlob(await newPdf.save(), 'pdf_tool_split.pdf', 'application/pdf');
+} catch (e) { alert(e.message); }
+}
+
+function parsePageRanges(input, max) {
+const pages = new Set();
+input.split(',').forEach(p => {
+if (p.includes('-')) {
+const [s, e] = p.split('-').map(Number);
+for (let i = s; i <= e; i++) if (i >= 1 && i <= max) pages.add(i);
+} else { const pg = Number(p); if (pg >= 1 && pg <= max) pages.add(pg); }
+});
+return Array.from(pages).sort((a,b)=>a-b);
+}
+
+function downloadBlob(data, name, type) {
+const blob = new Blob([data], { type }); const url = window.URL.createObjectURL(blob);
+const a = document.createElement('a'); a.href = url; a.download = name;
+document.body.appendChild(a); a.click(); a.remove();
+}
+
+// Register Service Worker for Offline PWA Installation
+if ('serviceWorker' in navigator) {
+window.addEventListener('load', () => {
+navigator.serviceWorker.register('./sw.js')
+.then(reg => console.log('Service Worker Registered!'))
+.catch(err => console.error('Service Worker Failed:', err));
+});
+}
+</script>
+</body>
+</html>
